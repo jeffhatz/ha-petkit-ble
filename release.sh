@@ -361,7 +361,7 @@ if git tag -l "v$NEW_VERSION" | grep -q "v$NEW_VERSION"; then
 fi
 
 # Check if tag exists on remote
-if git ls-remote --tags origin | grep -q "refs/tags/v$NEW_VERSION"; then
+if git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1; then
     show_warning "Tag v$NEW_VERSION already exists on remote"
     if [ "$DRY_RUN" != true ]; then
         show_info "Deleting existing remote tag v$NEW_VERSION..."
