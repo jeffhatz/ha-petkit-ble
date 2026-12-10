@@ -314,6 +314,10 @@ class PetkitBLECoordinator(ActiveBluetoothProcessorCoordinator[PetkitBLEData]):
 
     async def async_shutdown(self) -> None:
         """Shutdown the coordinator and cleanup resources."""
+        # Unsubscribe here, not in _cleanup(): _cleanup() also runs after a failed init attempt
+        if self._unsub_options_update is not None:
+            self._unsub_options_update()
+            self._unsub_options_update = None
         await self._cleanup()
 
     async def async_options_updated(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -327,11 +331,6 @@ class PetkitBLECoordinator(ActiveBluetoothProcessorCoordinator[PetkitBLEData]):
 
     async def _cleanup(self) -> None:
         """Cleanup resources."""
-        # Remove options update listener
-        if getattr(self, "_unsub_options_update", None) is not None:
-            self._unsub_options_update()
-            self._unsub_options_update = None
-        
         if self._consumer_task:
             self._consumer_task.cancel()
             try:
