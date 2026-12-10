@@ -20,15 +20,17 @@ A Home Assistant integration for controlling Petkit W5 series water fountains vi
   - Control LED brightness and on/off schedules
   - Manage Do Not Disturb functionality
   - Reset filter and monitor its lifetime
+- **Multi-language Support**: English and Hungarian UI — easily extensible with new languages
 - **Home Assistant Services**: Advanced device configuration through HA services
 - **Energy Monitoring**: Track power consumption and runtime statistics
 - **Alerts**: Receive notifications for breakdowns, filter changes, and low water
 
 ## Supported Devices
 
-- **Petkit W4 Series**
-- **Petkit W5 Series** (Tested with Eversweet 2 Solo)
-- **Petkit CTW2 Series**
+- **Petkit W4 Series** (Eversweet 3 Pro, Eversweet 3 Pro UVC)
+- **Petkit W5 Series** (Eversweet Mini)
+- **Petkit CTW2 Series** (Eversweet Solo 2)
+- **Petkit CTW3 Series** (Eversweet Max, Eversweet Max 2)
 
 ## Installation
 
@@ -83,34 +85,73 @@ The integration will create entities for:
 - Power status
 - Running status
 - Warning indicators (breakdown, filter, water missing)
-- DND (Do Not Disturb) state
-- Lock state
+- Pet drinking detection *(CTW3 only)*
+- AC power status *(CTW3 only)*
+- Low battery warning *(CTW3 only)*
+- Pump suspended *(CTW3 only)*
 
 #### Switches
 - Power on/off
 - Smart mode toggle
 - LED control
+- Do Not Disturb mode
+- Child lock
+
+#### Number Controls
+- LED brightness (0–100% slider)
+- Smart mode work time (minutes)
+- Smart mode sleep time (minutes)
+
+#### Time Controls
+- LED on/off schedule
+- DND start/end schedule
+
+#### Select
+- Mode selector (Normal / Smart)
+
+#### Buttons
+- Reset filter — resets the water filter life indicator directly from the device card
 
 ## Services
 
-The integration provides Home Assistant services for advanced control:
+The integration provides Home Assistant services for advanced control.
+
+> **Important:** Since v0.5.0, all service calls require a **device target**. You must specify which device the action applies to.
 
 ### `petkit_ble.reset_filter`
-Reset the water filter counter.
+Reset the water filter counter. Also available as a button entity on the device card.
+
+```yaml
+action: petkit_ble.reset_filter
+target:
+  device_id:
+    - 0000000000000000000000
+```
 
 ### `petkit_ble.set_device_config`
-Configure device settings including:
-- `smart_time_on`: Smart mode on duration (minutes)
-- `smart_time_off`: Smart mode off duration (minutes)  
-- `led_brightness`: LED brightness (0-100%)
+Configure device settings.
 
-Example service call:
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `smart_time_on` | int | Smart mode on duration (minutes) |
+| `smart_time_off` | int | Smart mode off duration (minutes) |
+| `led_brightness` | int | LED brightness (0-100%) |
+| `led_switch` | bool | LED on/off |
+| `do_not_disturb` | bool | Do Not Disturb on/off |
+| `is_locked` | bool | Child lock on/off |
+
 ```yaml
-service: petkit_ble.set_device_config
+action: petkit_ble.set_device_config
+target:
+  device_id:
+    - 0000000000000000000000
 data:
   smart_time_on: 30
-  smart_time_off: 90
-  led_brightness: 50
+  smart_time_off: 60
+  led_brightness: 80
+  led_switch: true
+  do_not_disturb: true
+  is_locked: true
 ```
 
 ## Automation Examples
@@ -163,6 +204,22 @@ logger:
   logs:
     custom_components.petkit_ble: debug
 ```
+
+## Translations
+
+The integration supports multiple languages. Currently available:
+- **English** (default)
+- **Magyar / Hungarian**
+- **Nederlands / Dutch** *(based on translations from [aavdberg/ha-petkit](https://github.com/aavdberg/ha-petkit))*
+- **Українська / Ukrainian** *(based on translations from [aavdberg/ha-petkit](https://github.com/aavdberg/ha-petkit))*
+
+Home Assistant automatically selects the language based on your user profile settings.
+
+### Adding a new language
+
+1. Create a new JSON file in `custom_components/petkit_ble/translations/` named with the language code (e.g. `de.json` for German, `fr.json` for French)
+2. Copy the structure from `strings.json` and translate the values
+3. Restart Home Assistant
 
 ## Known Limitations
 

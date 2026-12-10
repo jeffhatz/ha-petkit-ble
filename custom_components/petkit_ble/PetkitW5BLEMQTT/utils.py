@@ -250,22 +250,13 @@ class Utils:
         
         return f / f2    
 
-    # device.alias, device.type_code, 
+    # device.alias, device.type_code,
     @staticmethod
     def calculate_water_purified(alias, pump_runtime_today):
-        f = 0
-        f2 = 2.0
-        f3 = 1.5
-    
-        if alias == "W5C":
-            f2 = 1.0
-            f3 = 1.3
-        elif alias == "W4X":
-            f2 = 1.8
-          
-        f = (f3 * pump_runtime_today) / 60.0
-        
-        return f / f2
+        # Keep this estimate stable even after the BLE alias is discovered.
+        # Device-specific multipliers caused a one-time history jump in HA.
+        water_liters = ((1.5 * pump_runtime_today) / 60.0) / 2.0
+        return round(water_liters, 2)
     
     # canculateWxFilterLeftDays
     # if device.mode = 1 (normal)
@@ -274,6 +265,8 @@ class Utils:
     # device.filter_percentage, device.smart_time_on, device.smart_time_off
     @staticmethod
     def calculate_remaining_filter_time(filter_percentage, time_on, time_off):
+        if time_on == 0:
+            return math.ceil(filter_percentage * 60)
         return math.ceil(((filter_percentage * 30.0) * (time_on + time_off)) / time_on)
     
     @staticmethod
@@ -300,10 +293,24 @@ class Utils:
             213: {"name": "Petkit_W5N", "alias": "W5N", "product_name": "Eversweet Mini", "device_type": 14, "type_code": 3},
             214: {"name": "Petkit_W4X", "alias": "W4X", "product_name": "Eversweet 3 Pro", "device_type": 14, "type_code": 4},
             217: {"name": "Petkit_CTW2", "alias": "CTW2", "product_name": "Eversweet Solo 2", "device_type": 14, "type_code": 5},
-            228: {"name": "Petkit_W4XUVC", "alias": "W4X", "product_name": "Eversweet 3 Pro (UVC)", "device_type": 14, "type_code": 6}
+            223: {"name": "Petkit_CTW3", "alias": "W5", "product_name": "Eversweet Max", "device_type": 24, "type_code": 1},
+            228: {"name": "Petkit_W4XUVC", "alias": "W4X", "product_name": "Eversweet 3 Pro (UVC)", "device_type": 14, "type_code": 6},
+            246: {"name": "Petkit_CTW3_2", "alias": "W5", "product_name": "Eversweet Max", "device_type": 24, "type_code": 1},
+            247: {"name": "Petkit_CTW3_100", "alias": "W5C", "product_name": "Eversweet Max 2", "device_type": 24, "type_code": 2},
+            248: {"name": "Petkit_CTW3UV", "alias": "W5N", "product_name": "Eversweet Max", "device_type": 24, "type_code": 3},
+            249: {"name": "Petkit_CTW3UV_100", "alias": "W4X", "product_name": "Eversweet Max 2", "device_type": 24, "type_code": 4}
         }
 
-        return device_mapping[device_integer_identifier]
+        return device_mapping.get(
+            device_integer_identifier,
+            {
+                "name": f"Petkit_Unknown_{device_integer_identifier}",
+                "alias": "Unknown",
+                "product_name": "Petkit BLE Water Fountain",
+                "device_type": 0,
+                "type_code": 0,
+            },
+        )
         
     @staticmethod
     def decimal_to_time(decimal_time):

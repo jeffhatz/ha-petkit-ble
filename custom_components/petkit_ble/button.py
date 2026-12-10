@@ -5,9 +5,9 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.entity import DeviceInfo
 
 from .const import DOMAIN
 from .coordinator import PetkitBLECoordinator
@@ -24,17 +24,18 @@ async def async_setup_entry(
 
 
 class PetkitResetFilterButton(CoordinatorEntity[PetkitBLECoordinator], ButtonEntity):
-    """Button that resets the filter life counter."""
+    """Button to reset the water filter life indicator."""
 
+    _attr_has_entity_name = True
+    _attr_translation_key = "reset_filter"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:air-filter"
 
     def __init__(self, coordinator: PetkitBLECoordinator) -> None:
-        """Initialize the reset filter button."""
+        """Initialize the button."""
         super().__init__(coordinator)
         device_id = coordinator.device.serial if coordinator.device.serial != "Uninitialized" else coordinator.address.replace(":", "")
         self._attr_unique_id = f"{device_id}_reset_filter"
-        self._attr_name = "Reset Filter"
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -50,6 +51,6 @@ class PetkitResetFilterButton(CoordinatorEntity[PetkitBLECoordinator], ButtonEnt
         }
 
     async def async_press(self) -> None:
-        """Reset the filter."""
+        """Handle the button press."""
         await self.coordinator.async_reset_filter()
         await self.coordinator.async_request_refresh()

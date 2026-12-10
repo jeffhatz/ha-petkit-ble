@@ -26,9 +26,10 @@ class Commands:
         self.logger.debug(f"Received ServiceData {discovered_bytes}")
         
         device_properties = Utils.get_device_properties(device_integer_identifier)
-        
+
         self.device.name = device_properties['name']
         self.device.name_readable = device_properties['name'].replace("_", " ") # Replace _ with space
+        self.device.alias = device_properties['alias']
         self.device.product_name = device_properties['product_name']
         self.device.device_type = device_properties['device_type']
         self.device.type_code = device_properties['type_code']
@@ -273,14 +274,15 @@ class Commands:
         type = 1                            # Type is 1 for sending - 2 for receiving
         seq = self.sequence                 # Example sequence number
         data = [0]                          # 0 resets it
-        
+
         bytes = Utils.build_command(seq, cmd, type, data)
         await self.ble_manager.message_producer(bytes)
-        
+
         self.increment_sequence()
-        
+
         self.logger.info(f"Queued command: {cmd}")
         return
+
 
     # Not used -- maybe never
     async def set_updated_light(self):
