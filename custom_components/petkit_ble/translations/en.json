@@ -1,0 +1,217 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Setup Petkit BLE Water Fountain",
+        "description": "Select your Petkit water fountain device from the discovered BLE devices.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "manual": {
+        "title": "Manual Device Setup",
+        "description": "Enter the MAC address of your Petkit water fountain.",
+        "data": {
+          "address": "MAC Address"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Confirm Petkit BLE Device",
+        "description": "Do you want to set up {name} ({address})?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to the device. Please make sure it's powered on and within range.",
+      "unknown": "An unknown error occurred."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "no_devices_found": "No Petkit BLE devices were found. Please make sure your device is powered on and in pairing mode.",
+      "not_supported": "This device is not a supported Petkit water fountain.",
+      "cannot_connect": "Unable to connect to the device."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Petkit BLE Options",
+        "description": "Configure your Petkit BLE water fountain settings.",
+        "data": {
+          "update_interval": "Data update interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "filter_remaining": {
+        "name": "Filter Remaining"
+      },
+      "filter_days_left": {
+        "name": "Filter Days Left"
+      },
+      "pump_total_runtime": {
+        "name": "Pump Total Runtime"
+      },
+      "pump_today_runtime": {
+        "name": "Pump Today Runtime"
+      },
+      "total_water_purified": {
+        "name": "Total Water Purified"
+      },
+      "water_purified_today": {
+        "name": "Water Purified Today"
+      },
+      "energy_consumption": {
+        "name": "Energy Consumption"
+      },
+      "signal_strength": {
+        "name": "Signal Strength"
+      },
+      "voltage": {
+        "name": "Voltage"
+      },
+      "connection": {
+        "name": "Connection",
+        "state": {
+          "connected": "Connected",
+          "connecting": "Connecting",
+          "disconnected": "Disconnected",
+          "reconnecting": "Reconnecting",
+          "failed": "Failed",
+          "unknown": "Unknown"
+        }
+      },
+      "connection_attempts": {
+        "name": "Connection Attempts"
+      },
+      "last_seen": {
+        "name": "Last Seen"
+      },
+      "firmware": {
+        "name": "Firmware"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      },
+      "smart_mode": {
+        "name": "Smart Mode"
+      },
+      "led_switch": {
+        "name": "LED"
+      },
+      "do_not_disturb": {
+        "name": "Do Not Disturb"
+      },
+      "child_lock": {
+        "name": "Child Lock"
+      }
+    },
+    "button": {
+      "reset_filter": {
+        "name": "Reset Filter"
+      }
+    },
+    "binary_sensor": {
+      "filter_problem": {
+        "name": "Filter Problem"
+      },
+      "water_missing": {
+        "name": "Water Missing"
+      },
+      "breakdown": {
+        "name": "Breakdown"
+      },
+      "running": {
+        "name": "Running"
+      },
+      "pet_detected": {
+        "name": "Pet Drinking"
+      },
+      "on_ac_power": {
+        "name": "AC Power"
+      },
+      "low_battery": {
+        "name": "Low Battery"
+      },
+      "suspended": {
+        "name": "Pump Suspended"
+      }
+    },
+    "number": {
+      "led_brightness": {
+        "name": "LED Brightness"
+      },
+      "smart_work_minutes": {
+        "name": "Smart Mode Work Time"
+      },
+      "smart_sleep_minutes": {
+        "name": "Smart Mode Sleep Time"
+      }
+    },
+    "time": {
+      "led_on_time": {
+        "name": "LED On Time"
+      },
+      "led_off_time": {
+        "name": "LED Off Time"
+      },
+      "dnd_start_time": {
+        "name": "DND Start Time"
+      },
+      "dnd_end_time": {
+        "name": "DND End Time"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "normal": "Normal",
+          "smart": "Smart"
+        }
+      }
+    }
+  },
+  "services": {
+    "reset_filter": {
+      "name": "Reset filter",
+      "description": "Reset the water filter life indicator"
+    },
+    "set_device_config": {
+      "name": "Set device configuration",
+      "description": "Configure device settings like LED brightness and smart mode timing",
+      "fields": {
+        "smart_time_on": {
+          "name": "Smart mode on time",
+          "description": "Minutes for smart mode on duration"
+        },
+        "smart_time_off": {
+          "name": "Smart mode off time",
+          "description": "Minutes for smart mode off duration"
+        },
+        "led_brightness": {
+          "name": "LED brightness",
+          "description": "LED brightness level (0-100)"
+        },
+        "led_switch": {
+          "name": "LED on/off",
+          "description": "Turn the LED indicator on or off"
+        },
+        "do_not_disturb": {
+          "name": "Do not disturb",
+          "description": "Enable or disable Do Not Disturb mode"
+        },
+        "is_locked": {
+          "name": "Child lock",
+          "description": "Lock or unlock the device buttons"
+        }
+      }
+    }
+  }
+}
