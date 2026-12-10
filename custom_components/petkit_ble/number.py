@@ -38,6 +38,11 @@ class PetkitNumberBase(CoordinatorEntity[PetkitBLECoordinator], NumberEntity):
         """Initialize the number entity."""
         super().__init__(coordinator)
 
+    @property
+    def available(self) -> bool:
+        """Unavailable until the first status packet, so startup defaults aren't recorded."""
+        return super().available and self.coordinator.device.status_received
+
     def _get_device_id(self) -> str:
         """Get device ID for unique_id generation."""
         if self.coordinator.device.serial != "Uninitialized":

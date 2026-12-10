@@ -42,6 +42,11 @@ class PetkitTimeBase(CoordinatorEntity[PetkitBLECoordinator], TimeEntity):
         """Initialize the time entity."""
         super().__init__(coordinator)
 
+    @property
+    def available(self) -> bool:
+        """Unavailable until the first status packet, so startup defaults aren't recorded."""
+        return super().available and self.coordinator.device.status_received
+
     def _get_device_id(self) -> str:
         if self.coordinator.device.serial != "Uninitialized":
             return self.coordinator.device.serial
