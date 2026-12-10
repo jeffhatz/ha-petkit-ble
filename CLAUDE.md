@@ -62,7 +62,7 @@ pip install bleak>=1.0.1
 
 ### 🚀 Automated Release Process
 
-**CRITICAL**: Always use the automated release script (`./release.sh`) for ALL releases. Never manually edit version numbers in `manifest.json` - this is handled automatically by the GitHub workflow.
+**CRITICAL**: Always use the automated release script (`./release.sh`) for ALL releases. Never manually edit version numbers in `manifest.json` - the script sets it before tagging, and the release workflow fails if the tag and `manifest.json` disagree.
 
 #### 📋 Quick Reference
 
@@ -127,10 +127,10 @@ pip install bleak>=1.0.1
    - Ensures clean tag creation every time
 
 6. **🤖 Workflow Automation**
-   - Triggers GitHub Actions workflow
-   - Updates manifest.json automatically
-   - Generates AI-powered release notes
-   - Creates downloadable GitHub release
+   - Sets `manifest.json` to the new version before committing
+   - Tag push triggers `.github/workflows/release.yml` (no secrets needed)
+   - Creates a GitHub release with generated notes; HACS lists releases under "Need a different version?"
+   - Tags with a suffix (e.g. `v0.3.3-beta.1`) become pre-releases, for testing a branch through HACS
 
 #### 🛡️ Built-in Safety Features
 
@@ -154,7 +154,7 @@ git commit -m "chore: emergency release - v0.1.41"
 git push origin main
 git tag -a v0.1.41 -m "Emergency release v0.1.41"
 git push origin v0.1.41
-# Note: This will NOT update manifest.json automatically
+# Note: set manifest.json's version to match the tag first, or the release workflow fails
 ```
 
 #### 🔧 Troubleshooting Release Script
@@ -250,7 +250,7 @@ Device class manages three categories of state:
 ```
 ├── custom_components/petkit_ble/     # Home Assistant integration
 │   ├── __init__.py                   # Integration setup
-│   ├── manifest.json                 # Integration metadata (auto-updated)
+│   ├── manifest.json                 # Integration metadata (version set by release.sh)
 │   ├── coordinator.py                # Data coordinator with reconnection
 │   ├── ha_bluetooth_adapter.py       # HA Bluetooth integration
 │   └── [sensors, switches, etc.]     # HA entity implementations
