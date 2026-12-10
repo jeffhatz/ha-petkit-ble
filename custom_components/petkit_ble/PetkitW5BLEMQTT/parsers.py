@@ -57,7 +57,7 @@ class Parsers:
                 "low_battery": data[7],
                 "warning_filter": data[8],
                 "pump_runtime": Utils.bytes_to_integer(data[9:13]),
-                "filter_percentage": data[13],
+                "filter_percentage": data[13] / 100.0,  # fraction, same as device_status
                 "running_status": data[14],
                 "pump_runtime_today": Utils.bytes_to_integer(data[15:19]),
                 "detect_status": data[19],

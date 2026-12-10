@@ -54,6 +54,11 @@ class PetkitSensorBase(CoordinatorEntity[PetkitBLECoordinator], SensorEntity):
         super().__init__(coordinator)
 
     @property
+    def available(self) -> bool:
+        """Unavailable until the first status packet, so startup defaults aren't recorded."""
+        return super().available and self.coordinator.device.status_received
+
+    @property
     def device_info(self) -> DeviceInfo:
         """Return device info dynamically."""
         device_id = self.coordinator.device.serial if self.coordinator.device.serial != "Uninitialized" else self.coordinator.address
@@ -118,12 +123,8 @@ class PetkitFilterPercentageSensor(PetkitSensorBase):
         """Return the filter percentage remaining."""
         raw_value = self.coordinator.current_data.get("status", {}).get("filter_percentage")
         if raw_value is not None:
-            if raw_value <= 1.0:
-                # W4/W5/CTW2 parser returns 0-1 range (e.g. 0.97 = 97%)
-                return round(raw_value * 100, 1)
-            else:
-                # CTW3 parser returns already as percentage (e.g. 13 = 13%)
-                return round(float(raw_value), 1)
+            # Parsers store a fraction of filter life remaining (0.0–1.0) for every model
+            return round(raw_value * 100)
         return None
 
 class PetkitFilterTimeLeftSensor(PetkitSensorBase):
@@ -327,6 +328,11 @@ class PetkitConnectionStatusSensor(PetkitSensorBase):
     
     _attr_icon = "mdi:bluetooth-connect"
     
+    @property
+    def available(self) -> bool:
+        """Connection diagnostics stay available before the first status packet."""
+        return super(PetkitSensorBase, self).available
+
     def __init__(self, coordinator: PetkitBLECoordinator) -> None:
         """Initialize the connection status sensor."""
         super().__init__(coordinator)
@@ -345,6 +351,11 @@ class PetkitConnectionAttemptsSensor(PetkitSensorBase):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_entity_registry_enabled_default = False
     
+    @property
+    def available(self) -> bool:
+        """Connection diagnostics stay available before the first status packet."""
+        return super(PetkitSensorBase, self).available
+
     def __init__(self, coordinator: PetkitBLECoordinator) -> None:
         """Initialize the connection attempts sensor."""
         super().__init__(coordinator)
@@ -363,6 +374,11 @@ class PetkitLastSeenSensor(PetkitSensorBase):
     _attr_icon = "mdi:clock-check-outline"
     _attr_entity_registry_enabled_default = False
     
+    @property
+    def available(self) -> bool:
+        """Connection diagnostics stay available before the first status packet."""
+        return super(PetkitSensorBase, self).available
+
     def __init__(self, coordinator: PetkitBLECoordinator) -> None:
         """Initialize the last seen sensor."""
         super().__init__(coordinator)
