@@ -91,7 +91,8 @@ class PetkitBLECoordinator(ActiveBluetoothProcessorCoordinator[PetkitBLEData]):
         self._initialization_task: asyncio.Task | None = None
         self._poll_count: int = 0
 
-        entry.add_update_listener(self._on_options_updated)
+        # Keep the unsubscribe callable; ConfigEntry.async_remove_update_listener no longer exists
+        self._unsub_options_update = entry.add_update_listener(self._on_options_updated)
 
     # ── Lifecycle ──────────────────────────────────────────────────
 
@@ -103,6 +104,10 @@ class PetkitBLECoordinator(ActiveBluetoothProcessorCoordinator[PetkitBLEData]):
 
     async def async_shutdown(self) -> None:
         """Shutdown and release resources."""
+        # Unsubscribe here, not in _cleanup(): _cleanup() also runs after a failed init attempt
+        if self._unsub_options_update is not None:
+            self._unsub_options_update()
+            self._unsub_options_update = None
         await self._cleanup()
 
     # ── Initialization ─────────────────────────────────────────────
