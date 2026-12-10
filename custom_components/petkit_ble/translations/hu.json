@@ -181,12 +181,22 @@
   "services": {
     "reset_filter": {
       "name": "Szűrő visszaállítása",
-      "description": "Visszaállítja a vízszűrő élettartam-jelzőjét."
+      "description": "Visszaállítja a vízszűrő élettartam-jelzőjét.",
+      "fields": {
+        "device_id": {
+          "name": "Eszköz",
+          "description": "A szökőkutak, amelyekre vonatkozik. Hagyja üresen az összes Petkit szökőkúthoz."
+        }
+      }
     },
     "set_device_config": {
       "name": "Eszközbeállítások megadása",
       "description": "Beállítja az eszköz működését, például a LED fényerejét és az okos mód időzítését.",
       "fields": {
+        "device_id": {
+          "name": "Eszköz",
+          "description": "A szökőkutak, amelyekre vonatkozik. Hagyja üresen az összes Petkit szökőkúthoz."
+        },
         "smart_time_on": {
           "name": "Okos mód bekapcsolási ideje",
           "description": "Az okos mód bekapcsolt állapotának időtartama percben."

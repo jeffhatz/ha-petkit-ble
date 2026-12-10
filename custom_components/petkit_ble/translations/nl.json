@@ -181,12 +181,22 @@
   "services": {
     "reset_filter": {
       "name": "Filter resetten",
-      "description": "Reset de levensduurindicator van het waterfilter"
+      "description": "Reset de levensduurindicator van het waterfilter",
+      "fields": {
+        "device_id": {
+          "name": "Apparaat",
+          "description": "Fonteinen waarop dit wordt toegepast. Laat leeg voor alle Petkit-fonteinen."
+        }
+      }
     },
     "set_device_config": {
       "name": "Apparaatconfiguratie instellen",
       "description": "Configureer apparaatinstellingen zoals LED-helderheid en smart-modus timing",
       "fields": {
+        "device_id": {
+          "name": "Apparaat",
+          "description": "Fonteinen waarop dit wordt toegepast. Laat leeg voor alle Petkit-fonteinen."
+        },
         "smart_time_on": {
           "name": "Smart-modus werktijd",
           "description": "Minuten dat de smart-modus actief is"

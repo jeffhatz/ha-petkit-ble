@@ -195,6 +195,13 @@ if ! git config --get user.name > /dev/null || ! git config --get user.email > /
     exit 1
 fi
 
+# Releases are cut from main: the script commits, tags and pushes main
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [ "$CURRENT_BRANCH" != "main" ]; then
+    show_error "On branch '$CURRENT_BRANCH', not main" "Merge your changes into main, then run 'git checkout main' and try again"
+    exit 1
+fi
+
 # Main script
 echo -e "${CYAN}🚀 PetKit BLE Release Script${NC}"
 if [ "$DRY_RUN" = true ]; then
@@ -361,7 +368,7 @@ if git tag -l "v$NEW_VERSION" | grep -q "v$NEW_VERSION"; then
 fi
 
 # Check if tag exists on remote
-if git ls-remote --tags origin | grep -q "refs/tags/v$NEW_VERSION"; then
+if git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION" >/dev/null 2>&1; then
     show_warning "Tag v$NEW_VERSION already exists on remote"
     if [ "$DRY_RUN" != true ]; then
         show_info "Deleting existing remote tag v$NEW_VERSION..."

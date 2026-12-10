@@ -1,13 +1,18 @@
 reset_filter:
-  target:
-    device:
-      integration: petkit_ble
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: petkit_ble
+          multiple: true
 
 set_device_config:
-  target:
-    device:
-      integration: petkit_ble
   fields:
+    device_id:
+      selector:
+        device:
+          integration: petkit_ble
+          multiple: true
     smart_time_on:
       example: 30
       selector:

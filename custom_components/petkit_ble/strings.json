@@ -181,12 +181,22 @@
   "services": {
     "reset_filter": {
       "name": "Reset filter",
-      "description": "Reset the water filter life indicator"
+      "description": "Reset the water filter life indicator",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Fountains to apply this to. Leave empty for all Petkit fountains."
+        }
+      }
     },
     "set_device_config": {
       "name": "Set device configuration",
       "description": "Configure device settings like LED brightness and smart mode timing",
       "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Fountains to apply this to. Leave empty for all Petkit fountains."
+        },
         "smart_time_on": {
           "name": "Smart mode on time",
           "description": "Minutes for smart mode on duration"
