@@ -79,13 +79,13 @@ show_usage() {
     echo ""
     echo -e "${YELLOW}What the script does:${NC}"
     echo "  1. 🔍 Checks for remote updates and pulls if needed"
-    echo "  2. 📦 Stages all uncommitted changes"
-    echo "  3. 📝 Creates commit with semantic versioning message"
-    echo "  4. 🚀 Pushes commits and creates version tag"
-    echo "  5. 🤖 Triggers GitHub workflow for release creation"
-    echo "  6. ✨ Updates manifest.json automatically via workflow"
+    echo "  2. ✨ Sets the manifest.json version to the new version"
+    echo "  3. 📦 Stages all uncommitted changes"
+    echo "  4. 📝 Creates commit with semantic versioning message"
+    echo "  5. 🚀 Pushes commits and creates version tag"
+    echo "  6. 🤖 Triggers GitHub workflow for release creation"
     echo ""
-    echo -e "${BLUE}💡 Note:${NC} Never manually edit manifest.json version - it's handled automatically!"
+    echo -e "${BLUE}💡 Note:${NC} Never manually edit manifest.json version - this script sets it!"
 }
 
 # Parse flags
@@ -265,6 +265,17 @@ else
     echo "[DRY RUN] Would check for remote updates and pull if needed"
 fi
 
+# Write the new version into manifest.json so the tagged commit carries it
+show_info "Setting manifest.json version to $NEW_VERSION..."
+if [ "$DRY_RUN" != true ]; then
+    if ! python3 .github/update-manifest-version.py "$NEW_VERSION"; then
+        show_error "Failed to update manifest.json version"
+        exit 1
+    fi
+else
+    echo "[DRY RUN] Would set manifest.json version to $NEW_VERSION"
+fi
+
 # Stage all changes
 show_info "Staging all changes..."
 if [ "$DRY_RUN" != true ]; then
@@ -396,8 +407,7 @@ echo -e "${GREEN}🎉 Release v$NEW_VERSION completed successfully!${NC}"
 echo ""
 echo -e "${BLUE}📋 What happens next:${NC}"
 echo "  1. ✅ Commits and tag pushed to GitHub"
-echo "  2. 🤖 GitHub Actions workflow will update manifest.json"
-echo "  3. 📦 GitHub release will be created automatically"
-echo "  4. 🔗 Release URL: https://github.com/pdiegmann/ha-petkit-ble/releases/tag/v$NEW_VERSION"
+echo "  2. 📦 GitHub Actions creates the GitHub release (HACS lists it as a version)"
+echo "  3. 🔗 Release URL: https://github.com/jeffhatz/ha-petkit-ble/releases/tag/v$NEW_VERSION"
 echo ""
 echo -e "${YELLOW}⏱️  The GitHub workflow typically takes 1-2 minutes to complete.${NC}"
