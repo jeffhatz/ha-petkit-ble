@@ -1,9 +1,14 @@
-"""Home Assistant Bluetooth adapter for Petkit BLE integration."""
+"""Home Assistant Bluetooth adapter for Petkit BLE integration.
+
+Connections are short-lived on purpose. A Bluetooth proxy has one radio and few
+connection slots, so the coordinator connects, signs in, exchanges a few messages
+and disconnects.
+"""
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
+from collections.abc import Awaitable, Callable
 from enum import Enum
 from typing import Any
 
@@ -12,14 +17,22 @@ from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .PetkitW5BLEMQTT.constants import Constants
+
 _LOGGER = logging.getLogger(__name__)
+
+# Keep this low: the coordinator spaces out its own retries
+MAX_CONNECT_ATTEMPTS = 2
+
+
+class PetkitConnectionError(Exception):
+    """The fountain could not be reached or dropped the connection."""
 
 
 class ConnectionStatus(Enum):
     DISCONNECTED = "disconnected"
     CONNECTING = "connecting"
     CONNECTED = "connected"
-    RECONNECTING = "reconnecting"
 
 
 class HABluetoothAdapter:
@@ -31,20 +44,17 @@ class HABluetoothAdapter:
         self.address = address
         self.event_handler = event_handler
         self.logger = logger or _LOGGER
-        self.connected_devices: dict[str, Any] = {}
-        self.available_devices: dict[str, Any] = {}
         self.connectiondata: dict[str, Any] = {}
-        self.queue: asyncio.Queue = asyncio.Queue(10)
         self._client = None
-        self._ble_device = None
+        # Commands the fountain has answered on this connection
+        self._replies: set[int] = set()
+        self._reply_event = asyncio.Event()
 
-        # Connection state
         self._connection_status = ConnectionStatus.DISCONNECTED
         self._last_seen: str | None = None
-        self._connection_attempts = 0
-        self._connection_error: str | None = None
-        self._reconnect_lock = asyncio.Lock()
-        self._reconnection_active = False
+        # Failed attempts since the last good reading, maintained by the coordinator
+        self.connection_attempts = 0
+        self.connection_error: str | None = None
 
     # ── Public properties ──────────────────────────────────────────
 
@@ -54,319 +64,108 @@ class HABluetoothAdapter:
 
     @property
     def last_seen(self) -> str | None:
+        """When the fountain last sent us data."""
         return self._last_seen
 
     @property
-    def connection_attempts(self) -> int:
-        return self._connection_attempts
-
-    @property
-    def connection_error(self) -> str | None:
-        return self._connection_error
+    def is_connected(self) -> bool:
+        return self._client is not None and self._client.is_connected
 
     # ── Scan ───────────────────────────────────────────────────────
 
-    async def scan(self) -> dict[str, Any]:
-        """Scan for Petkit BLE devices using HA's bluetooth integration."""
-        try:
-            discovered = bluetooth.async_discovered_service_info(self.hass)
-            petkit_devices: dict[str, Any] = {}
-
-            for info in discovered:
-                if info.name and any(t in info.name for t in ["W4", "W5", "CTW2", "CTW3"]):
-                    service_data = info.service_data or {"default": [0, 0, 0, 0, 0, 206]}
-                    mock = type('MockDevice', (), {
-                        'name': info.name,
-                        'address': info.address,
-                        'rssi': info.rssi,
-                        'details': {
-                            'props': {
-                                'RSSI': info.rssi,
-                                'ServiceData': service_data,
-                            }
-                        }
-                    })()
-                    petkit_devices[info.address] = mock
-                    self.connectiondata[info.address] = mock
-
-            self.available_devices = petkit_devices
-            for addr, dev in petkit_devices.items():
-                self.logger.info(f"Found device: {dev.name} ({addr})")
-            return petkit_devices
-
-        except Exception as err:
-            self.logger.error(f"Error scanning for devices: {err}")
-            return {}
+    def scan(self) -> bool:
+        """Look up the fountain's advertisement, which identifies its model."""
+        info = bluetooth.async_last_service_info(self.hass, self.address, connectable=True)
+        # Byte 5 of the service data is the model number
+        if info is None or sum(map(len, info.service_data.values())) < 6:
+            return False
+        service_data = info.service_data
+        self.connectiondata[self.address] = type('MockDevice', (), {
+            'name': info.name,
+            'address': info.address,
+            'rssi': info.rssi,
+            'details': {
+                'props': {
+                    'RSSI': info.rssi,
+                    'ServiceData': service_data,
+                }
+            }
+        })()
+        return True
 
     # ── Connect / Disconnect ───────────────────────────────────────
 
-    async def connect_device(self, address: str) -> bool:
-        """Connect to device using HA's bluetooth integration."""
+    async def connect(self) -> None:
+        """Connect and subscribe to notifications, or raise PetkitConnectionError."""
+        ble_device = bluetooth.async_ble_device_from_address(
+            self.hass, self.address, connectable=True
+        )
+        if not ble_device:
+            raise PetkitConnectionError("not seen by any connectable Bluetooth adapter or proxy")
+
+        self._connection_status = ConnectionStatus.CONNECTING
+        self._replies.clear()
         try:
-            self._set_status(ConnectionStatus.CONNECTING if self._connection_attempts == 0
-                             else ConnectionStatus.RECONNECTING)
-
-            self._ble_device = bluetooth.async_ble_device_from_address(
-                self.hass, address, connectable=True
-            )
-            if not self._ble_device:
-                self._connection_attempts += 1
-                if self._connection_attempts % 5 == 0:
-                    self.logger.warning(f"Device not found after {self._connection_attempts} attempts")
-                return False
-
+            # Imported here because HA swaps in its own wrapper at startup
             from bleak import BleakClient
             self._client = await establish_connection(
-                BleakClient, self._ble_device, address, timeout=10.0
+                BleakClient, ble_device, self.address, max_attempts=MAX_CONNECT_ATTEMPTS
             )
-
-            self.connected_devices[address] = self._client
-            self._set_status(ConnectionStatus.CONNECTED)
-            self._touch()
-            self.logger.info(
-                f"✅ Connected to {address} (attempt {self._connection_attempts + 1})"
-            )
-            self._connection_attempts = 0
-            return True
-
-        except asyncio.TimeoutError:
-            self._connection_attempts += 1
-            if self._connection_attempts % 3 == 0:
-                self.logger.warning(f"⏱️ Timeout after {self._connection_attempts} attempts")
-            return False
-
+            await self._client.start_notify(Constants.READ_UUID, self._on_notification)
         except Exception as err:
-            self._connection_attempts += 1
-            if self._connection_attempts % 5 == 0:
-                self.logger.warning(f"❌ Connection failed ({self._connection_attempts}x): {err}")
-            return False
+            raise PetkitConnectionError(f"connection failed: {err or type(err).__name__}") from err
+        self._connection_status = ConnectionStatus.CONNECTED
 
-    async def disconnect_device(self, address: str) -> bool:
-        """Disconnect from device."""
+    async def disconnect(self) -> None:
+        """Release the connection so other devices can use the proxy."""
+        client, self._client = self._client, None
+        self._connection_status = ConnectionStatus.DISCONNECTED
+        if client is None:
+            return
         try:
-            client = self.connected_devices.pop(address, None)
-            if client and hasattr(client, 'disconnect'):
-                await client.disconnect()
-            self._set_status(ConnectionStatus.DISCONNECTED)
-            return True
+            await client.disconnect()
         except Exception as err:
-            self.connected_devices.pop(address, None)
-            self.logger.warning(f"Error during disconnect: {err}")
-            self._set_status(ConnectionStatus.DISCONNECTED)
-            return False
+            self.logger.debug("Error during disconnect: %s", err)
 
-    # ── Read / Write ───────────────────────────────────────────────
+    # ── Messages ───────────────────────────────────────────────────
 
-    async def read_characteristic(self, address: str, characteristic_uuid: str) -> bytes | None:
-        """Read a GATT characteristic."""
-        client = self.connected_devices.get(address)
-        if not client:
-            self.logger.debug(f"Device {address} not connected for read")
-            return None
+    async def message_producer(self, message: bytes) -> None:
+        """Write a message built by Commands to the fountain."""
+        if not self.is_connected:
+            raise PetkitConnectionError("the fountain closed the connection")
         try:
-            data = await client.read_gatt_char(characteristic_uuid)
-            return data
+            await self._client.write_gatt_char(Constants.WRITE_UUID, message)
         except Exception as err:
-            self.logger.error(f"Read failed ({characteristic_uuid}): {err}")
-            return None
+            raise PetkitConnectionError(f"write failed: {err or type(err).__name__}") from err
 
-    async def write_characteristic(self, address: str, characteristic_uuid: str, data: bytes) -> bool:
-        """Write a GATT characteristic. Triggers reconnection on failure."""
-        client = self.connected_devices.get(address)
-        if not client:
-            self.logger.debug("Device not connected for write, requesting reconnect")
-            asyncio.create_task(self.ensure_connected(address))
-            return False
-
-        if hasattr(client, 'is_connected') and not client.is_connected:
-            self.logger.warning("Client stale, requesting reconnect")
-            self.connected_devices.pop(address, None)
-            self._set_status(ConnectionStatus.RECONNECTING)
-            asyncio.create_task(self.ensure_connected(address))
-            return False
-
+    async def request(
+        self, command: Callable[[], Awaitable[None]], cmd: int, timeout: float
+    ) -> bool:
+        """Send a command and wait for the fountain to answer it."""
+        self._replies.discard(cmd)
+        await command()
         try:
-            await client.write_gatt_char(characteristic_uuid, data)
-            self._touch()
-            return True
-        except Exception as err:
-            self.logger.warning(f"Write failed: {err}")
-            self.connected_devices.pop(address, None)
-            self._set_status(ConnectionStatus.RECONNECTING)
-            asyncio.create_task(self.ensure_connected(address))
+            async with asyncio.timeout(timeout):
+                while cmd not in self._replies:
+                    self._reply_event.clear()
+                    await self._reply_event.wait()
+        except TimeoutError:
             return False
+        return True
 
-    # ── Notifications ──────────────────────────────────────────────
-
-    async def start_notifications(self, address: str, characteristic_uuid: str) -> bool:
-        """Start GATT notifications. Handles already-acquired state from previous sessions."""
-        client = self.connected_devices.get(address)
-        if not client:
-            self.logger.error(f"Device {address} not connected")
-            return False
-
-        # Always try to clear stale notification state from previous session first
-        try:
-            await client.stop_notify(characteristic_uuid)
-            self.logger.debug("Cleared previous notification subscription")
-            await asyncio.sleep(0.1)
-        except Exception:
-            pass  # No previous subscription — that's fine
-
-        try:
-            await client.start_notify(characteristic_uuid, self._on_notification)
-            self.logger.info(f"Notifications started ({characteristic_uuid})")
-            return True
-        except Exception as err:
-            if "NotPermitted" in str(err) or "acquired" in str(err).lower():
-                # BlueZ still thinks notifications are acquired despite our stop attempt.
-                # Force disconnect + reconnect to reset BlueZ state.
-                self.logger.warning("Notifications stuck in acquired state, reconnecting to reset...")
-                try:
-                    await client.disconnect()
-                except Exception:
-                    pass
-                self.connected_devices.pop(address, None)
-
-                # Reconnect with fresh state
-                if await self.connect_device(address):
-                    new_client = self.connected_devices.get(address)
-                    if new_client:
-                        try:
-                            await new_client.start_notify(characteristic_uuid, self._on_notification)
-                            self.logger.info(f"Notifications started after reconnect ({characteristic_uuid})")
-                            return True
-                        except Exception as retry_err:
-                            self.logger.error(f"Notifications failed even after reconnect: {retry_err}")
-                            return False
-                return False
-
-            self.logger.error(f"Error starting notifications: {err}")
-            return False
-
-    async def stop_notifications(self, address: str, characteristic_uuid: str) -> bool:
-        """Stop GATT notifications."""
-        client = self.connected_devices.get(address)
-        if not client:
-            return False
-        try:
-            await client.stop_notify(characteristic_uuid)
-            return True
-        except Exception as err:
-            self.logger.error(f"Error stopping notifications: {err}")
-            return False
+    @property
+    def replies(self) -> list[int]:
+        """Commands answered on this connection, for log messages."""
+        return sorted(self._replies)
 
     async def _on_notification(self, sender, data):
         """Handle incoming BLE notification."""
-        self._touch()
-        self.logger.debug(f"📨 Notification from {sender}: {data.hex() if data else 'None'}")
+        self._last_seen = dt_util.now().isoformat()
+        self.logger.debug("Notification from %s: %s", sender, data.hex() if data else None)
         if self.event_handler:
             try:
-                await self.event_handler.handle_notification(sender, data)
+                parsed = await self.event_handler.handle_notification(sender, data)
+                self._replies.add(parsed["cmd"])
+                self._reply_event.set()
             except Exception as err:
-                self.logger.error(f"Error processing notification: {err}")
-
-    # ── Message queue ──────────────────────────────────────────────
-
-    async def message_producer(self, message: bytes) -> None:
-        """Add message to the write queue."""
-        await self.queue.put(message)
-
-    async def message_consumer(self, address: str, characteristic_uuid: str) -> None:
-        """Consume messages from the queue and write them to the device."""
-        while True:
-            try:
-                if not self.connected_devices.get(address):
-                    await self.ensure_connected(address)
-                    await asyncio.sleep(0.1)
-                    continue
-
-                message = await self.queue.get()
-                await self.write_characteristic(address, characteristic_uuid, message)
-                self.queue.task_done()
-
-            except asyncio.CancelledError:
-                break
-            except Exception as err:
-                self.logger.error(f"Message consumer error: {err}")
-                await asyncio.sleep(1)
-
-    # ── Reconnection (single entry point) ──────────────────────────
-
-    async def ensure_connected(self, address: str) -> bool:
-        """Single entry point for reconnection. Uses a lock to prevent parallel attempts."""
-        if self.connected_devices.get(address):
-            return True
-
-        if self._reconnect_lock.locked():
-            # Another reconnection is already running — wait for it
-            async with self._reconnect_lock:
-                return bool(self.connected_devices.get(address))
-
-        async with self._reconnect_lock:
-            self._reconnection_active = True
-            try:
-                return await self._reconnection_loop(address)
-            finally:
-                self._reconnection_active = False
-
-    async def _reconnection_loop(self, address: str) -> bool:
-        """Attempt reconnection with progressive delays."""
-        while not self.connected_devices.get(address):
-            if self._connection_attempts % 5 == 0 or self._connection_attempts < 3:
-                self.logger.info(f"🔁 Reconnection attempt #{self._connection_attempts + 1}")
-
-            if await self.connect_device(address):
-                # Restart notifications after reconnect
-                try:
-                    from .PetkitW5BLEMQTT.constants import Constants
-                    await self.start_notifications(address, Constants.READ_UUID)
-                    self.logger.info("📡 Notifications restarted")
-                except Exception as e:
-                    self.logger.warning(f"Failed to restart notifications: {e}")
-                return True
-
-            delay = self._retry_delay()
-            if self._connection_attempts % 10 == 0:
-                self.logger.debug(f"Next retry in {delay:.1f}s (attempt #{self._connection_attempts})")
-            await asyncio.sleep(delay)
-
-        return True
-
-    def _retry_delay(self) -> float:
-        """Progressive retry delay: fast at first, then backs off."""
-        n = self._connection_attempts
-        if n < 5:
-            return 0.1
-        if n < 10:
-            return 0.5
-        if n < 20:
-            return 1.0
-        return min(5.0, 1.0 + (n - 20) * 0.5)
-
-    # ── Heartbeat (no-op, polling handled by coordinator) ──────────
-
-    async def heartbeat(self, interval: int) -> None:
-        """No-op — polling is handled by the coordinator."""
-        pass
-
-    # ── Internal helpers ───────────────────────────────────────────
-
-    def _set_status(self, status: ConnectionStatus, error: str | None = None):
-        """Update connection status, log only on change."""
-        old = self._connection_status
-        self._connection_status = status
-        if error:
-            self._connection_error = error
-        if old != status:
-            self.logger.info(f"Connection status: {old.value} → {status.value}")
-
-    def _touch(self):
-        """Update last-seen timestamp."""
-        self._last_seen = dt_util.now().isoformat()
-
-    def reset_connection_state(self):
-        """Reset connection tracking for a clean restart."""
-        self._connection_status = ConnectionStatus.DISCONNECTED
-        self._connection_attempts = 0
-        self._connection_error = None
+                self.logger.error("Error processing notification: %s", err)

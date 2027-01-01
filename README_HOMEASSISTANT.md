@@ -98,7 +98,7 @@ Petkit devices are automatically discovered through Home Assistant's built-in Bl
 
 ### Configuration Options
 - **Device Address**: BLE MAC address of your fountain (auto-discovered via HA Bluetooth)
-- **Update Interval**: 30 seconds (automatic device polling via Home Assistant's Bluetooth coordinator)
+- **Time between checks**: 60 minutes by default, adjustable from 5 to 1440 minutes in the integration's options. To check right away, call `homeassistant.update_entity` on any of the fountain's entities
 - **Shared Bluetooth Access**: Automatically handles multiple integrations using the same Bluetooth adapter
 
 ## Usage
@@ -162,9 +162,9 @@ automation:
 - Verify Bluetooth is enabled on your Home Assistant host
 
 ### Performance Optimization
-- Update interval is set to 30 seconds to balance data freshness with battery life
+- The integration connects, reads the status and disconnects, so the Bluetooth proxy stays free for other devices. The Connection sensor therefore normally shows `disconnected`
 - Diagnostic entities (RSSI, voltage) are disabled by default to reduce clutter
-- Device automatically reconnects if BLE connection is lost
+- Failed checks are retried after 15 seconds, then with growing gaps up to 15 minutes. Entities keep their last reading and become unavailable after three intervals (at least 6 hours) without a new one
 
 ### Known Limitations
 - Only one Home Assistant instance can connect to a device at a time

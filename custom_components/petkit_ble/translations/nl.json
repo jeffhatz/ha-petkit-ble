@@ -37,7 +37,7 @@
         "title": "Petkit BLE opties",
         "description": "Configureer uw Petkit BLE waterfonteintje-instellingen.",
         "data": {
-          "update_interval": "Data-update interval (seconden)"
+          "check_interval": "Tijd tussen controles (minuten)"
         }
       }
     }

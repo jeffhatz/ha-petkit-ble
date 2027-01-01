@@ -37,7 +37,7 @@
         "title": "Petkit BLE Options",
         "description": "Configure your Petkit BLE water fountain settings.",
         "data": {
-          "update_interval": "Data update interval (seconds)"
+          "check_interval": "Time between checks (minutes)"
         }
       }
     }

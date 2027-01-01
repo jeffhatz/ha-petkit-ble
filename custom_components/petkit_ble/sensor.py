@@ -60,16 +60,8 @@ class PetkitSensorBase(CoordinatorEntity[PetkitBLECoordinator], SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Return device info dynamically."""
-        device_id = self.coordinator.device.serial if self.coordinator.device.serial != "Uninitialized" else self.coordinator.address
-        device_name = self.coordinator.device.name_readable if self.coordinator.device.name_readable != "Uninitialized" else "Water Fountain"
-        return {
-            "identifiers": {(DOMAIN, device_id)},
-            "name": device_name,
-            "manufacturer": "Petkit",
-            "model": self.coordinator.device.product_name or "Water Fountain",
-            "sw_version": str(self.coordinator.device.firmware) if self.coordinator.device.firmware else "Unknown",
-        }
+        """Return device info."""
+        return self.coordinator.device_info
 
     def _get_device_id(self) -> str:
         """Get device ID for unique_id generation."""

@@ -216,13 +216,15 @@ Device class manages three categories of state:
 
 ### Error Handling & Reconnection
 
-- **Immediate reconnection** on BLE disconnect (100ms initial delay)
-- **Progressive retry delays**: 100ms → 500ms → 1s → 5s for optimal recovery
-- **Continuous retry attempts** until connection is restored
-- **Connection state tracking** with detailed logging
-- **Graceful cleanup** on KeyboardInterrupt
-- **Automatic recovery** from temporary connection failures
-- **Enhanced logging** with emojis for better visibility (🔄, ✅, ⚠️, ❌)
+These apply to the Home Assistant integration (`coordinator.py`); the standalone library still holds its connection open.
+
+- **Short visits, not a held connection**: connect, sign in, read, disconnect. Reconnecting constantly starves other devices on the same Bluetooth proxy
+- **Sign in on every connection** (CMD 213 if the id is unknown, then 73 and 84). Without it the fountain ignores requests and hangs up after a second or two
+- **Read with CMD 210** (state) and 211 (settings). CMD 230 is pushed by the fountain; what we send is only its acknowledgement
+- **Check interval**: 60 minutes by default (`check_interval` option, in minutes)
+- **Retries after a failed check**: 15s → 30s → 1m → 2m → 5m → 15m, never longer than the interval.
+- **Controls** make their own visit: read current settings, send the change, read back
+- **Stale data**: the last reading is kept for three intervals (at least 6 hours), then entities become unavailable
 
 ## Important Notes & Limitations
 
@@ -234,9 +236,9 @@ Device class manages three categories of state:
 
 ### ✅ What Works Well
 - **BLE-only operation**: No cloud dependencies, fully local control
-- **Immediate reconnection**: Auto-reconnects within 100ms of disconnect
+- **Proxy-friendly**: Connects briefly on a schedule and releases the proxy
 - **Home Assistant integration**: Full HA entity and service support
-- **Real-time updates**: Live status monitoring and control
+- **Scheduled updates**: Hourly status checks by default, controls on demand
 - **Automated releases**: Complete CI/CD pipeline with version management
 
 ### 🔄 Migration Notes
@@ -251,7 +253,7 @@ Device class manages three categories of state:
 ├── custom_components/petkit_ble/     # Home Assistant integration
 │   ├── __init__.py                   # Integration setup
 │   ├── manifest.json                 # Integration metadata (version set by release.sh)
-│   ├── coordinator.py                # Data coordinator with reconnection
+│   ├── coordinator.py                # Data coordinator with scheduled checks
 │   ├── ha_bluetooth_adapter.py       # HA Bluetooth integration
 │   └── [sensors, switches, etc.]     # HA entity implementations
 ├── PetkitW5BLEMQTT/                  # Core BLE library

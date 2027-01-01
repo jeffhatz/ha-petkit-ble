@@ -14,7 +14,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.core import callback
 
-from .const import DOMAIN, SUPPORTED_DEVICES, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+from .const import DOMAIN, SUPPORTED_DEVICES, CONF_CHECK_INTERVAL, DEFAULT_CHECK_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class PetkitBLEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=f"Petkit Water Fountain ({address})",
                 data={CONF_ADDRESS: address},
-                options={CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL},
+                options={CONF_CHECK_INTERVAL: DEFAULT_CHECK_INTERVAL},
             )
 
         # Get devices from HA's bluetooth discovery
@@ -106,7 +106,7 @@ class PetkitBLEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=f"Petkit Water Fountain ({address})",
                 data={CONF_ADDRESS: address},
-                options={CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL},
+                options={CONF_CHECK_INTERVAL: DEFAULT_CHECK_INTERVAL},
             )
 
         return self.async_show_form(
@@ -160,7 +160,7 @@ class PetkitBLEConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=f"Petkit Water Fountain ({address})",
                 data={CONF_ADDRESS: address},
-                options={CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL},
+                options={CONF_CHECK_INTERVAL: DEFAULT_CHECK_INTERVAL},
             )
 
         return self.async_show_form(
@@ -224,8 +224,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        current_update_interval = self.config_entry.options.get(
-            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+        current_check_interval = self.config_entry.options.get(
+            CONF_CHECK_INTERVAL, DEFAULT_CHECK_INTERVAL
         )
 
         return self.async_show_form(
@@ -233,9 +233,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_UPDATE_INTERVAL,
-                        default=current_update_interval,
-                    ): vol.All(cv.positive_int, vol.Range(min=5, max=300)),
+                        CONF_CHECK_INTERVAL,
+                        default=current_check_interval,
+                    ): vol.All(cv.positive_int, vol.Range(min=5, max=1440)),
                 }
             ),
         )

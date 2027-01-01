@@ -4,12 +4,10 @@ DOMAIN = "petkit_ble"
 
 # Configuration keys
 CONF_ADDRESS = "address"
-CONF_UPDATE_INTERVAL = "update_interval"
+CONF_CHECK_INTERVAL = "check_interval"
 
 # Default values
-DEFAULT_SCAN_INTERVAL = 30  # seconds
-DEFAULT_UPDATE_INTERVAL = 10  # seconds
-HEARTBEAT_INTERVAL = 60     # seconds
+DEFAULT_CHECK_INTERVAL = 60  # minutes
 
 # Device types
 SUPPORTED_DEVICES = ["W4", "W5", "CTW2", "CTW3"]

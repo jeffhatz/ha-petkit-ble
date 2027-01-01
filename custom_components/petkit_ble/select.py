@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DOMAIN, MODE_NORMAL, MODE_SMART, POWER_ON
+from .const import DOMAIN, MODE_NORMAL, MODE_SMART
 from .coordinator import PetkitBLECoordinator
 
 MODE_MAP = {
@@ -49,15 +49,8 @@ class PetkitModeSelect(CoordinatorEntity[PetkitBLECoordinator], SelectEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        device_id = self.coordinator.device.serial if self.coordinator.device.serial != "Uninitialized" else self.coordinator.address
-        device_name = self.coordinator.device.name_readable if self.coordinator.device.name_readable != "Uninitialized" else "Water Fountain"
-        return {
-            "identifiers": {(DOMAIN, device_id)},
-            "name": device_name,
-            "manufacturer": "Petkit",
-            "model": self.coordinator.device.product_name or "Water Fountain",
-            "sw_version": str(self.coordinator.device.firmware) if self.coordinator.device.firmware else "Unknown",
-        }
+        """Return device info."""
+        return self.coordinator.device_info
 
     @property
     def current_option(self) -> str | None:
@@ -66,7 +59,6 @@ class PetkitModeSelect(CoordinatorEntity[PetkitBLECoordinator], SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         mode = MODE_MAP.get(option, MODE_NORMAL)
-        current_power = self.coordinator.current_data.get("status", {}).get("power_status", POWER_ON)
-        await self.coordinator.async_set_device_mode(current_power, mode)
+        await self.coordinator.async_set_device_mode(mode=mode)
         self.coordinator.device._mode = mode
         self.async_write_ha_state()

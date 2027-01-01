@@ -37,7 +37,7 @@
         "title": "Параметри Petkit BLE",
         "description": "Налаштуйте параметри фонтану Petkit BLE.",
         "data": {
-          "update_interval": "Інтервал оновлення даних (секунди)"
+          "check_interval": "Час між перевірками (хвилини)"
         }
       }
     }

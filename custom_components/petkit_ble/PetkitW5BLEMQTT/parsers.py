@@ -69,7 +69,10 @@ class Parsers:
         else:
             if len(data) < 12:
                 return {"error": "Insufficient data length for device state"}
+            # Newer firmware appends today's pump runtime
+            today = {"pump_runtime_today": Utils.bytes_to_integer(data[12:16])} if len(data) >= 16 else {}
             return {
+                **today,
                 "power_status": data[0],
                 "mode": data[1],
                 "dnd_state": data[2],

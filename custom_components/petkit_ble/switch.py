@@ -47,16 +47,8 @@ class PetkitSwitchBase(CoordinatorEntity[PetkitBLECoordinator], SwitchEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Return device info dynamically."""
-        device_id = self.coordinator.device.serial if self.coordinator.device.serial != "Uninitialized" else self.coordinator.address
-        device_name = self.coordinator.device.name_readable if self.coordinator.device.name_readable != "Uninitialized" else "Water Fountain"
-        return {
-            "identifiers": {(DOMAIN, device_id)},
-            "name": device_name,
-            "manufacturer": "Petkit",
-            "model": self.coordinator.device.product_name or "Water Fountain",
-            "sw_version": str(self.coordinator.device.firmware) if self.coordinator.device.firmware else "Unknown",
-        }
+        """Return device info."""
+        return self.coordinator.device_info
 
 class PetkitPowerSwitch(PetkitSwitchBase):
     """Power switch for the water fountain."""
@@ -77,15 +69,13 @@ class PetkitPowerSwitch(PetkitSwitchBase):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the fountain on."""
-        current_mode = self.coordinator.current_data.get("status", {}).get("mode", MODE_NORMAL)
-        await self.coordinator.async_set_device_mode(POWER_ON, current_mode)
+        await self.coordinator.async_set_device_mode(state=POWER_ON)
         self.coordinator.device._power_status = POWER_ON
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the fountain off."""
-        current_mode = self.coordinator.current_data.get("status", {}).get("mode", MODE_NORMAL)
-        await self.coordinator.async_set_device_mode(POWER_OFF, current_mode)
+        await self.coordinator.async_set_device_mode(state=POWER_OFF)
         self.coordinator.device._power_status = POWER_OFF
         self.async_write_ha_state()
 
@@ -108,15 +98,13 @@ class PetkitSmartModeSwitch(PetkitSwitchBase):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable smart mode."""
-        current_power = self.coordinator.current_data.get("status", {}).get("power_status", POWER_ON)
-        await self.coordinator.async_set_device_mode(current_power, MODE_SMART)
+        await self.coordinator.async_set_device_mode(mode=MODE_SMART)
         self.coordinator.device._mode = MODE_SMART
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable smart mode (switch to normal mode)."""
-        current_power = self.coordinator.current_data.get("status", {}).get("power_status", POWER_ON)
-        await self.coordinator.async_set_device_mode(current_power, MODE_NORMAL)
+        await self.coordinator.async_set_device_mode(mode=MODE_NORMAL)
         self.coordinator.device._mode = MODE_NORMAL
         self.async_write_ha_state()
 

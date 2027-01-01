@@ -21,6 +21,8 @@ class Device:
         self.rssi = 0
         # False until the fountain sends its first full status packet
         self.status_received = False
+        # False until the fountain has told us its settings, which config writes need
+        self.config_received = False
         # Connection tracking (will be set by BLEManager)
         self._ble_manager = None
         self._mac_readable = self.mac_readable
@@ -33,7 +35,7 @@ class Device:
         self._battery_time_on = 0
         self._battery_time_off = 0
         self._energy_consumed = 0
-        self._filter_time_left = 0
+        self._filter_time_left = None  # unknown until the settings are read
         self._rssi = self.rssi
         self._supply_voltage = 0
         self._battery_voltage = 0
@@ -172,8 +174,10 @@ class Device:
 
     @status.setter
     def status(self, status_dict):
-        if "filter_time_left" in status_dict:  # only in the full status packet (cmd 230)
+        if "warning_water_missing" in status_dict:  # in the state (cmd 210) and full status (cmd 230)
             self.status_received = True
+        if status_dict.get("led_switch") is not None:  # in the settings (cmd 211) and full status
+            self.config_received = True
         for key, value in status_dict.items():
             attribute_name = f'_{key}'
             if hasattr(self, attribute_name):

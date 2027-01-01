@@ -37,7 +37,7 @@
         "title": "Petkit BLE beállításai",
         "description": "Adja meg a Petkit BLE ivókút beállításait.",
         "data": {
-          "update_interval": "Frissítési időköz másodpercben"
+          "check_interval": "Ellenőrzések közötti idő (perc)"
         }
       }
     }
